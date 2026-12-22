@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400">
+  <defs>
+    <linearGradient id="g" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0f766e"/>
+      <stop offset="100%" stop-color="#111827"/>
+    </linearGradient>
+  </defs>
+  <rect width="400" height="400" fill="url(#g)"/>
+  
+      <polygon points="200,72 330,295 70,295" fill="none" stroke="rgba(255,255,255,0.85)" stroke-width="14" stroke-linejoin="round"/>
+      <polygon points="200,125 282,272 118,272" fill="#2dd4bf" fill-opacity="0.55"/>
+  <text x="28" y="368" fill="rgba(255,255,255,0.82)" font-family="system-ui, -apple-system, sans-serif" font-size="22" font-weight="700" letter-spacing="0.5">Velvet Prism</text>
+</svg>

@@ -1,0 +1,62 @@
+[
+  {
+    "id": "starter-midnight-emerald",
+    "title": "Midnight Emerald",
+    "artist": "Spotifi Originals",
+    "album": "Offline Sessions Vol. 1",
+    "duration": 24,
+    "coverUrl": "./starter/covers/starter-midnight-emerald.svg",
+    "sourceType": "starter",
+    "src": "./starter/audio/starter-midnight-emerald.wav",
+    "addedAt": 1704067200000,
+    "accentColor": "#1ed760"
+  },
+  {
+    "id": "starter-cobalt-drift",
+    "title": "Cobalt Drift",
+    "artist": "Signal Garden",
+    "album": "Night Transit",
+    "duration": 22,
+    "coverUrl": "./starter/covers/starter-cobalt-drift.svg",
+    "sourceType": "starter",
+    "src": "./starter/audio/starter-cobalt-drift.wav",
+    "addedAt": 1704067260000,
+    "accentColor": "#38bdf8"
+  },
+  {
+    "id": "starter-neon-horizon",
+    "title": "Neon Horizon",
+    "artist": "Arcade Pulse",
+    "album": "After Hours EP",
+    "duration": 20,
+    "coverUrl": "./starter/covers/starter-neon-horizon.svg",
+    "sourceType": "starter",
+    "src": "./starter/audio/starter-neon-horizon.wav",
+    "addedAt": 1704067320000,
+    "accentColor": "#f472b6"
+  },
+  {
+    "id": "starter-amber-study",
+    "title": "Amber Study",
+    "artist": "Desk Lamp Club",
+    "album": "Quiet Focus",
+    "duration": 26,
+    "coverUrl": "./starter/covers/starter-amber-study.svg",
+    "sourceType": "starter",
+    "src": "./starter/audio/starter-amber-study.wav",
+    "addedAt": 1704067380000,
+    "accentColor": "#fbbf24"
+  },
+  {
+    "id": "starter-velvet-prism",
+    "title": "Velvet Prism",
+    "artist": "Mono Lake",
+    "album": "Glass Harmonics",
+    "duration": 22,
+    "coverUrl": "./starter/covers/starter-velvet-prism.svg",
+    "sourceType": "starter",
+    "src": "./starter/audio/starter-velvet-prism.wav",
+    "addedAt": 1704067440000,
+    "accentColor": "#2dd4bf"
+  }
+]
