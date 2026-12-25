@@ -8,6 +8,7 @@ import {
   MoreVertical,
   Pause,
   Play,
+  Repeat1,
   SkipForward,
   Trash2,
 } from 'lucide-react';
@@ -48,6 +49,7 @@ export const TrackRow: React.FC<TrackRowProps> = ({
     toggleLike,
     playNextInQueue,
     addToQueue,
+    toggleLoopTrack,
     setPlaylistPickerTrack,
     deleteLocalTrack,
   } = useSpotizy();
@@ -57,6 +59,7 @@ export const TrackRow: React.FC<TrackRowProps> = ({
 
   const isActive = currentTrack?.id === track.id;
   const isPlaying = isActive && player.isPlaying;
+  const isLoopingThis = isActive && player.repeatMode === 'one';
   const liked = isLiked(track.id);
 
   useEffect(() => {
@@ -200,6 +203,14 @@ export const TrackRow: React.FC<TrackRowProps> = ({
 
       {/* Right controls */}
       <div className="flex shrink-0 items-center gap-1">
+        {isLoopingThis && (
+          <span
+            className="flex h-7 w-7 items-center justify-center rounded-full bg-[#1ed760]/15 text-[#1ed760]"
+            title="Looping this song"
+          >
+            <Repeat1 className="h-3.5 w-3.5" />
+          </span>
+        )}
         <button
           type="button"
           onClick={(e) => {
@@ -236,6 +247,19 @@ export const TrackRow: React.FC<TrackRowProps> = ({
 
           {menuOpen && (
             <div className="absolute right-0 top-full z-40 mt-1 w-52 overflow-hidden rounded-xl border border-white/10 bg-[#1a1a22] p-1.5 shadow-2xl shadow-black/60 backdrop-blur-xl animate-fade-in">
+              <button
+                type="button"
+                onClick={() => {
+                  void toggleLoopTrack(track, contextTracks);
+                  setMenuOpen(false);
+                }}
+                className={`flex w-full items-center gap-2.5 rounded-lg px-3 py-2.5 text-left text-sm hover:bg-white/10 ${
+                  isLoopingThis ? 'text-[#1ed760] font-semibold' : 'text-zinc-200'
+                }`}
+              >
+                <Repeat1 className={`h-4 w-4 ${isLoopingThis ? 'text-[#1ed760]' : 'text-zinc-400'}`} />
+                {isLoopingThis ? 'Stop looping song' : 'Loop this song'}
+              </button>
               <button
                 type="button"
                 onClick={() => {

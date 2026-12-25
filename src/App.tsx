@@ -98,11 +98,13 @@ const AppShell: React.FC = () => {
   if (!isReady) {
     return (
       <div className="flex h-full w-full flex-col items-center justify-center bg-[#09090b] text-white">
-        <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-[#09090b] ring-2 ring-[#1ed760] shadow-xl shadow-[#1ed760]/20 animate-pulse">
-          <svg viewBox="0 0 24 24" className="h-8 w-8" fill="none">
-            <path d="M5 9.5c4.5-1.5 9.5-1.2 14 1" stroke="#1ed760" strokeWidth="2.3" strokeLinecap="round" />
-            <path d="M6.2 13.5c3.7-1.1 7.8-.9 11.4.8" stroke="#1ed760" strokeWidth="2" strokeLinecap="round" />
-            <path d="M7.6 17.2c2.9-.8 6-.6 8.8.6" stroke="#1ed760" strokeWidth="1.8" strokeLinecap="round" />
+        <div className="flex h-16 w-16 items-center justify-center rounded-full bg-[#0a0e0c] ring-[3px] ring-[#1ed760] shadow-2xl shadow-[#1ed760]/25 animate-pulse">
+          <svg viewBox="0 0 32 32" className="h-10 w-10" fill="none">
+            <g transform="rotate(8 16 16)" strokeLinecap="round">
+              <path d="M6.5 11.5 Q16 7.8 25.5 12" stroke="#1ed760" strokeWidth="3.1" />
+              <path d="M8.2 17 Q16 14 23.8 17.5" stroke="#1ed760" strokeWidth="2.6" />
+              <path d="M10 22.2 Q16 19.8 22 22.6" stroke="#1ed760" strokeWidth="2.2" />
+            </g>
           </svg>
         </div>
         <p className="mt-4 text-sm font-semibold tracking-wide text-zinc-400">Loading Spotifi…</p>

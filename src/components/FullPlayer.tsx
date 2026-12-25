@@ -10,6 +10,8 @@ import {
   Play,
   Repeat,
   Repeat1,
+  RotateCcw,
+  RotateCw,
   Shuffle,
   SkipBack,
   SkipForward,
@@ -33,10 +35,11 @@ export const FullPlayer: React.FC = () => {
     next,
     previous,
     seek,
+    seekBy,
     setVolume,
     toggleMute,
     toggleShuffle,
-    cycleRepeatMode,
+    setRepeatMode,
     setPlaybackRate,
     isLiked,
     toggleLike,
@@ -176,30 +179,40 @@ export const FullPlayer: React.FC = () => {
               type="button"
               onClick={toggleShuffle}
               aria-label="Toggle shuffle"
-              className={`relative flex h-12 w-12 items-center justify-center rounded-full transition-colors ${
+              className={`relative flex h-11 w-11 items-center justify-center rounded-full transition-colors ${
                 player.isShuffle ? 'text-[#1ed760]' : 'text-zinc-400 hover:text-white'
               }`}
             >
               <Shuffle className="h-5 w-5" />
               {player.isShuffle && (
-                <span className="absolute bottom-1.5 h-1.5 w-1.5 rounded-full bg-[#1ed760]" />
+                <span className="absolute bottom-1 h-1.5 w-1.5 rounded-full bg-[#1ed760]" />
               )}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => seekBy(-10)}
+              aria-label="Rewind 10 seconds"
+              className="relative flex h-11 w-11 items-center justify-center rounded-full text-zinc-300 active:scale-90"
+            >
+              <RotateCcw className="h-5 w-5" />
+              <span className="absolute text-[7.5px] font-bold mt-[1px]">10</span>
             </button>
 
             <button
               type="button"
               onClick={() => void previous()}
               aria-label="Previous"
-              className="flex h-14 w-14 items-center justify-center rounded-full text-white transition-transform active:scale-90"
+              className="flex h-12 w-12 items-center justify-center rounded-full text-white transition-transform active:scale-90"
             >
-              <SkipBack className="h-8 w-8 fill-white" />
+              <SkipBack className="h-7 w-7 fill-white" />
             </button>
 
             <button
               type="button"
               onClick={() => void togglePlay()}
               aria-label={player.isPlaying ? 'Pause' : 'Play'}
-              className="flex h-[70px] w-[70px] items-center justify-center rounded-full bg-[#1ed760] text-black shadow-2xl shadow-[#1ed760]/25 transition-transform hover:scale-105 active:scale-95"
+              className="flex h-[68px] w-[68px] items-center justify-center rounded-full bg-[#1ed760] text-black shadow-2xl shadow-[#1ed760]/25 transition-transform hover:scale-105 active:scale-95"
             >
               {player.isLoading ? (
                 <Loader2 className="h-8 w-8 animate-spin" />
@@ -214,27 +227,49 @@ export const FullPlayer: React.FC = () => {
               type="button"
               onClick={() => void next()}
               aria-label="Next"
-              className="flex h-14 w-14 items-center justify-center rounded-full text-white transition-transform active:scale-90"
+              className="flex h-12 w-12 items-center justify-center rounded-full text-white transition-transform active:scale-90"
             >
-              <SkipForward className="h-8 w-8 fill-white" />
+              <SkipForward className="h-7 w-7 fill-white" />
             </button>
 
             <button
               type="button"
-              onClick={cycleRepeatMode}
-              aria-label={`Repeat: ${player.repeatMode}`}
-              className={`relative flex h-12 w-12 items-center justify-center rounded-full transition-colors ${
-                player.repeatMode !== 'off' ? 'text-[#1ed760]' : 'text-zinc-400 hover:text-white'
+              onClick={() => seekBy(10)}
+              aria-label="Fast forward 10 seconds"
+              className="relative flex h-11 w-11 items-center justify-center rounded-full text-zinc-300 active:scale-90"
+            >
+              <RotateCw className="h-5 w-5" />
+              <span className="absolute text-[7.5px] font-bold mt-[1px]">10</span>
+            </button>
+
+            <div className="w-11" />
+          </div>
+
+          {/* Explicit Loop Song / Loop Playlist pills */}
+          <div className="grid grid-cols-2 gap-2.5">
+            <button
+              type="button"
+              onClick={() => setRepeatMode(player.repeatMode === 'one' ? 'off' : 'one')}
+              className={`flex h-10 items-center justify-center gap-2 rounded-full border text-xs font-semibold transition-all ${
+                player.repeatMode === 'one'
+                  ? 'border-[#1ed760]/50 bg-[#1ed760]/15 text-[#1ed760]'
+                  : 'border-white/10 bg-white/[0.06] text-zinc-300 hover:bg-white/[0.12]'
               }`}
             >
-              {player.repeatMode === 'one' ? (
-                <Repeat1 className="h-5 w-5" />
-              ) : (
-                <Repeat className="h-5 w-5" />
-              )}
-              {player.repeatMode !== 'off' && (
-                <span className="absolute bottom-1.5 h-1.5 w-1.5 rounded-full bg-[#1ed760]" />
-              )}
+              <Repeat1 className="h-4 w-4" />
+              {player.repeatMode === 'one' ? 'Looping Song' : 'Loop Song'}
+            </button>
+            <button
+              type="button"
+              onClick={() => setRepeatMode(player.repeatMode === 'all' ? 'off' : 'all')}
+              className={`flex h-10 items-center justify-center gap-2 rounded-full border text-xs font-semibold transition-all ${
+                player.repeatMode === 'all'
+                  ? 'border-[#1ed760]/50 bg-[#1ed760]/15 text-[#1ed760]'
+                  : 'border-white/10 bg-white/[0.06] text-zinc-300 hover:bg-white/[0.12]'
+              }`}
+            >
+              <Repeat className="h-4 w-4" />
+              {player.repeatMode === 'all' ? 'Looping Playlist' : 'Loop Playlist'}
             </button>
           </div>
 

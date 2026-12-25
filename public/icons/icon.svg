@@ -1,13 +1,19 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
   <defs>
-    <radialGradient id="bg" cx="50%" cy="40%" r="70%">
-      <stop offset="0%" stop-color="#34e879"/>
-      <stop offset="100%" stop-color="#14b84d"/>
+    <radialGradient id="disc" cx="35%" cy="25%" r="80%">
+      <stop offset="0%" stop-color="#14231a"/>
+      <stop offset="100%" stop-color="#08090b"/>
     </radialGradient>
+    <linearGradient id="emerald" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#39f080"/>
+      <stop offset="100%" stop-color="#16be54"/>
+    </linearGradient>
   </defs>
-  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
-  <circle cx="256" cy="256" r="184" fill="#09090b"/>
-  <path d="M150 205c68-22 146-18 210 14" fill="none" stroke="#1ed760" stroke-width="30" stroke-linecap="round"/>
-  <path d="M168 265c56-16 118-13 172 13" fill="none" stroke="#1ed760" stroke-width="26" stroke-linecap="round"/>
-  <path d="M188 321c44-12 92-10 132 10" fill="none" stroke="#1ed760" stroke-width="22" stroke-linecap="round"/>
+  <rect width="512" height="512" rx="116" fill="#08090b"/>
+  <circle cx="256" cy="256" r="204" fill="url(#disc)" stroke="url(#emerald)" stroke-width="18"/>
+  <g transform="rotate(8 256 256)" fill="none" stroke="url(#emerald)" stroke-linecap="round">
+    <path d="M138 206 Q256 164 374 212" stroke-width="35"/>
+    <path d="M158 274 Q256 240 354 282" stroke-width="30"/>
+    <path d="M178 336 Q256 308 334 342" stroke-width="25"/>
+  </g>
 </svg>

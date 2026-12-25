@@ -158,6 +158,31 @@ class PlayerEngine {
           : 'Unable to play this audio file.';
       this.patch({ isPlaying: false, isLoading: false, error: message });
     });
+
+    // Flush playback state immediately when Android backgrounds or closes the app
+    const flushNow = () => {
+      if (this.saveTimer !== null) {
+        window.clearTimeout(this.saveTimer);
+        this.saveTimer = null;
+      }
+      void storageService.savePlayerState({
+        currentTrackId: this.state.currentTrackId,
+        queue: this.state.queue,
+        shuffleOrder: this.state.shuffleOrder,
+        queueIndex: this.state.queueIndex,
+        history: this.state.history.slice(0, 50),
+        isPlaying: false,
+        isShuffle: this.state.isShuffle,
+        repeatMode: this.state.repeatMode,
+        volume: this.state.volume,
+        isMuted: this.state.isMuted,
+        currentTime: this.state.currentTime,
+      });
+    };
+    window.addEventListener('pagehide', flushNow);
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'hidden') flushNow();
+    });
   }
 
   private getActiveOrder(): string[] {
@@ -398,6 +423,10 @@ class PlayerEngine {
         : -1;
       this.patch({ isShuffle: false, shuffleOrder: [], queueIndex }, true);
     }
+  }
+
+  setRepeatMode(mode: PlayerState['repeatMode']): void {
+    this.patch({ repeatMode: mode }, true);
   }
 
   cycleRepeatMode(): void {

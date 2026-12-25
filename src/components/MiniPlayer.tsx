@@ -8,6 +8,8 @@ import {
   Play,
   Repeat,
   Repeat1,
+  RotateCcw,
+  RotateCw,
   Shuffle,
   SkipBack,
   SkipForward,
@@ -26,10 +28,12 @@ export const MiniPlayer: React.FC = () => {
     next,
     previous,
     seek,
+    seekBy,
     setVolume,
     toggleMute,
     toggleShuffle,
     cycleRepeatMode,
+    toggleLoopTrack,
     isLiked,
     toggleLike,
     setFullPlayerOpen,
@@ -57,85 +61,185 @@ export const MiniPlayer: React.FC = () => {
   const progressPct =
     player.duration > 0 ? Math.min(100, (player.currentTime / player.duration) * 100) : 0;
   const liked = isLiked(currentTrack.id);
+  const isLoopingSong = player.repeatMode === 'one';
 
   return (
     <>
-      {/* Mobile persistent mini-player bar directly above BottomNav */}
+      {/* Mobile persistent mini-player with live indicator, seek bar, rewind/fast-forward & controls */}
       <div className="md:hidden shrink-0 px-2 pb-1.5">
         <div
-          className="relative overflow-hidden rounded-2xl border border-white/[0.08] bg-[#17171f]/95 shadow-2xl shadow-black/60 backdrop-blur-xl"
+          className="relative overflow-hidden rounded-2xl border border-white/[0.1] bg-[#14141b]/95 shadow-2xl shadow-black/70 backdrop-blur-xl px-3 pt-2.5 pb-2"
           style={{
             backgroundImage: currentTrack.accentColor
-              ? `linear-gradient(90deg, ${currentTrack.accentColor}22 0%, rgba(23,23,31,0.95) 55%)`
+              ? `linear-gradient(115deg, ${currentTrack.accentColor}26 0%, rgba(20,20,27,0.96) 58%)`
               : undefined,
           }}
         >
-          <div className="flex h-[62px] items-center gap-3 px-2.5">
+          {/* Row 1: Cover + Live Status + Title/Artist + Like */}
+          <div className="flex items-center gap-2.5">
             <button
               type="button"
               onClick={() => setFullPlayerOpen(true)}
-              className="flex min-w-0 flex-1 items-center gap-3 text-left"
+              className="flex min-w-0 flex-1 items-center gap-2.5 text-left"
               aria-label="Open full player"
             >
-              <CoverArt
-                src={currentTrack.coverUrl}
-                title={currentTrack.title}
-                artist={currentTrack.artist}
-                className="h-11 w-11 shadow-md"
-                rounded="rounded-lg"
-              />
+              <div className="relative shrink-0">
+                <CoverArt
+                  src={currentTrack.coverUrl}
+                  title={currentTrack.title}
+                  artist={currentTrack.artist}
+                  className="h-11 w-11 shadow-md"
+                  rounded="rounded-lg"
+                />
+                {player.isPlaying && (
+                  <div className="absolute inset-0 flex items-center justify-center rounded-lg bg-black/45">
+                    <div className="flex h-3.5 items-end gap-[2px]">
+                      <span className="eq-bar-1 w-[3px] rounded-full bg-[#1ed760]" />
+                      <span className="eq-bar-2 w-[3px] rounded-full bg-[#1ed760]" />
+                      <span className="eq-bar-3 w-[3px] rounded-full bg-[#1ed760]" />
+                    </div>
+                  </div>
+                )}
+              </div>
+
               <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-semibold text-white">{currentTrack.title}</p>
-                <p className="truncate text-xs text-zinc-400">
+                <div className="flex items-center gap-1.5">
+                  <span
+                    className={`inline-block h-1.5 w-1.5 shrink-0 rounded-full ${
+                      player.isPlaying
+                        ? 'bg-[#1ed760] animate-pulse'
+                        : 'bg-zinc-500'
+                    }`}
+                  />
+                  <p className="truncate text-sm font-semibold text-white leading-tight">
+                    {currentTrack.title}
+                  </p>
+                </div>
+                <p className="mt-0.5 truncate text-[11px] text-zinc-400">
                   {player.error ? (
                     <span className="text-rose-400">{player.error}</span>
                   ) : (
-                    currentTrack.artist
+                    <>
+                      <span className={player.isPlaying ? 'text-[#1ed760] font-medium' : ''}>
+                        {player.isLoading ? 'Buffering…' : player.isPlaying ? 'Playing' : 'Paused'}
+                      </span>
+                      {' · '}
+                      {currentTrack.artist}
+                    </>
                   )}
                 </p>
               </div>
             </button>
 
-            <div className="flex shrink-0 items-center">
-              <button
-                type="button"
-                onClick={() => toggleLike(currentTrack)}
-                aria-label={liked ? 'Unlike track' : 'Like track'}
-                className={`flex h-11 w-11 items-center justify-center rounded-full ${
-                  liked ? 'text-[#1ed760]' : 'text-zinc-300'
-                }`}
-              >
-                <Heart className={`h-5 w-5 ${liked ? 'fill-[#1ed760]' : ''}`} />
-              </button>
-              <button
-                type="button"
-                onClick={() => void togglePlay()}
-                aria-label={player.isPlaying ? 'Pause' : 'Play'}
-                className="flex h-11 w-11 items-center justify-center rounded-full text-white"
-              >
-                {player.isLoading ? (
-                  <Loader2 className="h-6 w-6 animate-spin text-[#1ed760]" />
-                ) : player.isPlaying ? (
-                  <Pause className="h-6 w-6 fill-white" />
-                ) : (
-                  <Play className="h-6 w-6 fill-white translate-x-[1px]" />
-                )}
-              </button>
-            </div>
+            <button
+              type="button"
+              onClick={() => void toggleLoopTrack(currentTrack)}
+              aria-label={isLoopingSong ? 'Turn off song loop' : 'Loop this song'}
+              className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition-colors ${
+                isLoopingSong ? 'bg-[#1ed760]/15 text-[#1ed760]' : 'text-zinc-400'
+              }`}
+            >
+              <Repeat1 className="h-4 w-4" />
+            </button>
+
+            <button
+              type="button"
+              onClick={() => toggleLike(currentTrack)}
+              aria-label={liked ? 'Unlike track' : 'Like track'}
+              className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${
+                liked ? 'text-[#1ed760]' : 'text-zinc-300'
+              }`}
+            >
+              <Heart className={`h-4 w-4 ${liked ? 'fill-[#1ed760]' : ''}`} />
+            </button>
           </div>
 
-          {/* Slim bottom progress line */}
-          <div className="h-[2.5px] w-full bg-white/10">
-            <div
-              className="h-full bg-[#1ed760] transition-[width] duration-150"
-              style={{ width: `${progressPct}%` }}
+          {/* Row 2: Interactive scrubbable progress bar + timestamps */}
+          <div className="mt-2 flex items-center gap-2">
+            <span className="w-8 text-[10px] font-medium tabular-nums text-zinc-400">
+              {formatTime(player.currentTime)}
+            </span>
+            <input
+              type="range"
+              min={0}
+              max={player.duration || 0}
+              step={0.1}
+              value={Math.min(player.currentTime, player.duration || 0)}
+              onChange={(e) => seek(Number(e.target.value))}
+              aria-label="Seek track position"
+              className="spotizy-range h-5 flex-1"
+              style={{
+                background: `linear-gradient(to right, #1ed760 0%, #1ed760 ${progressPct}%, rgba(255,255,255,0.18) ${progressPct}%, rgba(255,255,255,0.18) 100%)`,
+                backgroundSize: '100% 4px',
+                backgroundRepeat: 'no-repeat',
+                backgroundPosition: 'center',
+              }}
             />
+            <span className="w-8 text-right text-[10px] font-medium tabular-nums text-zinc-400">
+              {formatTime(player.duration)}
+            </span>
+          </div>
+
+          {/* Row 3: Prev / -10s / Play-Pause / +10s / Next */}
+          <div className="mt-1 flex items-center justify-between px-1">
+            <button
+              type="button"
+              onClick={() => void previous()}
+              aria-label="Previous track"
+              className="flex h-10 w-10 items-center justify-center rounded-full text-zinc-300 active:scale-90"
+            >
+              <SkipBack className="h-5 w-5 fill-current" />
+            </button>
+
+            <button
+              type="button"
+              onClick={() => seekBy(-10)}
+              aria-label="Rewind 10 seconds"
+              className="relative flex h-10 w-10 items-center justify-center rounded-full text-zinc-300 active:scale-90"
+            >
+              <RotateCcw className="h-4.5 w-4.5" />
+              <span className="absolute text-[7px] font-bold mt-[1px]">10</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => void togglePlay()}
+              aria-label={player.isPlaying ? 'Pause' : 'Play'}
+              className="flex h-11 w-11 items-center justify-center rounded-full bg-[#1ed760] text-black shadow-lg shadow-[#1ed760]/25 active:scale-95"
+            >
+              {player.isLoading ? (
+                <Loader2 className="h-5 w-5 animate-spin" />
+              ) : player.isPlaying ? (
+                <Pause className="h-5 w-5 fill-black" />
+              ) : (
+                <Play className="h-5 w-5 fill-black translate-x-[1px]" />
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => seekBy(10)}
+              aria-label="Fast forward 10 seconds"
+              className="relative flex h-10 w-10 items-center justify-center rounded-full text-zinc-300 active:scale-90"
+            >
+              <RotateCw className="h-4.5 w-4.5" />
+              <span className="absolute text-[7px] font-bold mt-[1px]">10</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => void next()}
+              aria-label="Next track"
+              className="flex h-10 w-10 items-center justify-center rounded-full text-zinc-300 active:scale-90"
+            >
+              <SkipForward className="h-5 w-5 fill-current" />
+            </button>
           </div>
         </div>
       </div>
 
       {/* Desktop / Tablet fixed bottom player bar */}
-      <footer className="hidden md:grid h-[86px] shrink-0 grid-cols-[minmax(200px,1fr)_minmax(340px,1.6fr)_minmax(200px,1fr)] items-center gap-4 border-t border-white/[0.07] bg-[#0b0b0f]/95 px-5 backdrop-blur-xl">
+      <footer className="hidden md:grid h-[88px] shrink-0 grid-cols-[minmax(200px,1fr)_minmax(380px,1.7fr)_minmax(200px,1fr)] items-center gap-4 border-t border-white/[0.07] bg-[#0b0b0f]/95 px-5 backdrop-blur-xl">
         {/* Track Info */}
         <div className="flex min-w-0 items-center gap-3.5">
           <button
@@ -151,7 +255,16 @@ export const MiniPlayer: React.FC = () => {
               className="h-14 w-14"
               rounded="rounded-lg"
             />
-            <div className="absolute inset-0 flex items-center justify-center bg-black/45 opacity-0 transition-opacity group-hover:opacity-100">
+            {player.isPlaying && (
+              <div className="absolute inset-0 flex items-center justify-center bg-black/40 group-hover:opacity-0 transition-opacity">
+                <div className="flex h-4 items-end gap-[2.5px]">
+                  <span className="eq-bar-1 w-[3px] rounded-full bg-[#1ed760]" />
+                  <span className="eq-bar-2 w-[3px] rounded-full bg-[#1ed760]" />
+                  <span className="eq-bar-3 w-[3px] rounded-full bg-[#1ed760]" />
+                </div>
+              </div>
+            )}
+            <div className="absolute inset-0 flex items-center justify-center bg-black/50 opacity-0 transition-opacity group-hover:opacity-100">
               <Maximize2 className="h-4 w-4 text-white" />
             </div>
           </button>
@@ -168,7 +281,13 @@ export const MiniPlayer: React.FC = () => {
               {player.error ? (
                 <span className="text-rose-400">{player.error}</span>
               ) : (
-                currentTrack.artist
+                <>
+                  <span className={player.isPlaying ? 'text-[#1ed760] font-medium' : ''}>
+                    {player.isPlaying ? 'Playing' : 'Paused'}
+                  </span>
+                  {' · '}
+                  {currentTrack.artist}
+                </>
               )}
             </p>
           </div>
@@ -189,7 +308,7 @@ export const MiniPlayer: React.FC = () => {
 
         {/* Center Transport & Scrub Bar */}
         <div className="flex flex-col items-center gap-1.5">
-          <div className="flex items-center gap-4">
+          <div className="flex items-center gap-3">
             <button
               type="button"
               onClick={toggleShuffle}
@@ -203,6 +322,17 @@ export const MiniPlayer: React.FC = () => {
               {player.isShuffle && (
                 <span className="absolute -bottom-0.5 h-1 w-1 rounded-full bg-[#1ed760]" />
               )}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => seekBy(-10)}
+              aria-label="Rewind 10 seconds"
+              title="Rewind 10s"
+              className="relative flex h-8 w-8 items-center justify-center rounded-full text-zinc-400 transition-colors hover:text-white"
+            >
+              <RotateCcw className="h-4 w-4" />
+              <span className="absolute text-[6.5px] font-bold mt-[1px]">10</span>
             </button>
 
             <button
@@ -240,9 +370,26 @@ export const MiniPlayer: React.FC = () => {
 
             <button
               type="button"
+              onClick={() => seekBy(10)}
+              aria-label="Fast forward 10 seconds"
+              title="Fast forward 10s"
+              className="relative flex h-8 w-8 items-center justify-center rounded-full text-zinc-400 transition-colors hover:text-white"
+            >
+              <RotateCw className="h-4 w-4" />
+              <span className="absolute text-[6.5px] font-bold mt-[1px]">10</span>
+            </button>
+
+            <button
+              type="button"
               onClick={cycleRepeatMode}
               aria-label={`Repeat mode: ${player.repeatMode}`}
-              title={`Repeat: ${player.repeatMode}`}
+              title={
+                player.repeatMode === 'one'
+                  ? 'Looping Song'
+                  : player.repeatMode === 'all'
+                  ? 'Looping Playlist'
+                  : 'Loop Off'
+              }
               className={`relative flex h-8 w-8 items-center justify-center rounded-full transition-colors ${
                 player.repeatMode !== 'off' ? 'text-[#1ed760]' : 'text-zinc-400 hover:text-white'
               }`}

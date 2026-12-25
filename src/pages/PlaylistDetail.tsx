@@ -4,6 +4,7 @@ import {
   Edit3,
   Music2,
   Play,
+  Repeat,
   Shuffle,
   Trash2,
 } from 'lucide-react';
@@ -14,10 +15,12 @@ import { TrackRow } from '../components/TrackRow';
 
 export const PlaylistDetail: React.FC<{ playlistId: string }> = ({ playlistId }) => {
   const {
+    player,
     playlists,
     trackMap,
     navigate,
     playTracksList,
+    loopPlaylist,
     setEditingPlaylist,
     deletePlaylist,
     removeTrackFromPlaylist,
@@ -45,6 +48,12 @@ export const PlaylistDetail: React.FC<{ playlistId: string }> = ({ playlistId })
   const tracks = playlist.trackIds
     .map((id) => trackMap.get(id))
     .filter((t): t is NonNullable<typeof t> => Boolean(t));
+
+  const isLoopingThisPlaylist =
+    tracks.length > 0 &&
+    player.repeatMode === 'all' &&
+    player.queue.length === tracks.length &&
+    tracks.every((t) => player.queue.includes(t.id));
 
   const totalDuration = tracks.reduce((acc, t) => acc + (t.duration || 0), 0);
   const coverTrack = tracks[0];
@@ -119,6 +128,20 @@ export const PlaylistDetail: React.FC<{ playlistId: string }> = ({ playlistId })
         >
           <Shuffle className="h-4 w-4" />
           Shuffle
+        </button>
+
+        <button
+          type="button"
+          disabled={tracks.length === 0}
+          onClick={() => void loopPlaylist(tracks)}
+          className={`flex h-11 items-center gap-2 rounded-full border px-5 text-sm font-semibold transition-all disabled:opacity-40 ${
+            isLoopingThisPlaylist
+              ? 'border-[#1ed760]/50 bg-[#1ed760]/15 text-[#1ed760]'
+              : 'border-white/10 bg-white/[0.06] text-white hover:bg-white/[0.12]'
+          }`}
+        >
+          <Repeat className="h-4 w-4" />
+          {isLoopingThisPlaylist ? 'Looping' : 'Loop Playlist'}
         </button>
 
         <button

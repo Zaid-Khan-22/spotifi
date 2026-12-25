@@ -57,12 +57,16 @@ interface SpotizyContextValue {
   playTracksList: (tracks: Track[], startIndex?: number, shuffle?: boolean) => Promise<void>;
   togglePlay: () => Promise<void>;
   seek: (seconds: number) => void;
+  seekBy: (deltaSeconds: number) => void;
   next: () => Promise<void>;
   previous: () => Promise<void>;
   setVolume: (volume: number) => void;
   toggleMute: () => void;
   toggleShuffle: () => void;
+  setRepeatMode: (mode: 'off' | 'all' | 'one') => void;
   cycleRepeatMode: () => void;
+  toggleLoopTrack: (track: Track, contextTracks?: Track[]) => Promise<void>;
+  loopPlaylist: (tracks: Track[]) => Promise<void>;
   setPlaybackRate: (rate: number) => void;
   playNextInQueue: (track: Track) => void;
   addToQueue: (track: Track) => void;
@@ -140,6 +144,16 @@ export const SpotizyProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const trackMapRef = useRef<Map<string, Track>>(new Map());
+  const playlistsRef = useRef<Playlist[]>([]);
+  const likedTrackIdsRef = useRef<string[]>([]);
+
+  useEffect(() => {
+    playlistsRef.current = playlists;
+  }, [playlists]);
+
+  useEffect(() => {
+    likedTrackIdsRef.current = likedTrackIds;
+  }, [likedTrackIds]);
 
   const showToast = useCallback((text: string, tone: ToastMessage['tone'] = 'default') => {
     const id = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
@@ -244,7 +258,9 @@ export const SpotizyProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
       setStarterTracks(starter);
       setStoredTracks(stored);
+      playlistsRef.current = pls;
       setPlaylists(pls);
+      likedTrackIdsRef.current = likes;
       setLikedTrackIds(likes);
       setHistory(hist);
       setSettings(userSettings);
@@ -318,12 +334,66 @@ export const SpotizyProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
   const togglePlay = useCallback(() => playerEngine.togglePlay(), []);
   const seek = useCallback((s: number) => playerEngine.seek(s), []);
+  const seekBy = useCallback((deltaSeconds: number) => {
+    const snap = playerEngine.getSnapshot();
+    const target = Math.max(
+      0,
+      snap.duration > 0
+        ? Math.min(snap.duration, snap.currentTime + deltaSeconds)
+        : snap.currentTime + deltaSeconds
+    );
+    playerEngine.seek(target);
+  }, []);
   const next = useCallback(() => playerEngine.next(false), []);
   const previous = useCallback(() => playerEngine.previous(), []);
   const setVolume = useCallback((v: number) => playerEngine.setVolume(v), []);
   const toggleMute = useCallback(() => playerEngine.toggleMute(), []);
   const toggleShuffle = useCallback(() => playerEngine.toggleShuffle(), []);
+  const setRepeatMode = useCallback((mode: 'off' | 'all' | 'one') => {
+    playerEngine.setRepeatMode(mode);
+  }, []);
   const cycleRepeatMode = useCallback(() => playerEngine.cycleRepeatMode(), []);
+  const toggleLoopTrack = useCallback(
+    async (track: Track, contextTracks?: Track[]) => {
+      const snap = playerEngine.getSnapshot();
+      if (snap.currentTrackId === track.id && snap.repeatMode === 'one') {
+        playerEngine.setRepeatMode('off');
+        showToast('Song loop off');
+        return;
+      }
+      playerEngine.setRepeatMode('one');
+      if (snap.currentTrackId !== track.id) {
+        await playTrack(track, contextTracks);
+      } else if (!snap.isPlaying) {
+        await playerEngine.togglePlay();
+      }
+      showToast(`Looping "${track.title}"`, 'success');
+    },
+    [playTrack, showToast]
+  );
+  const loopPlaylist = useCallback(
+    async (list: Track[]) => {
+      if (list.length === 0) return;
+      const snap = playerEngine.getSnapshot();
+      const ids = list.map((t) => t.id);
+      const isSameQueue =
+        snap.queue.length === ids.length && ids.every((id) => snap.queue.includes(id));
+
+      if (isSameQueue && snap.repeatMode === 'all') {
+        playerEngine.setRepeatMode('off');
+        showToast('Playlist loop off');
+        return;
+      }
+      playerEngine.setRepeatMode('all');
+      if (!isSameQueue || !snap.currentTrackId) {
+        await playTracksList(list, 0, false);
+      } else if (!snap.isPlaying) {
+        await playerEngine.togglePlay();
+      }
+      showToast('Looping playlist', 'success');
+    },
+    [playTracksList, showToast]
+  );
   const setPlaybackRate = useCallback(
     (rate: number) => {
       playerEngine.setPlaybackRate(rate);
@@ -398,21 +468,21 @@ export const SpotizyProvider: React.FC<{ children: React.ReactNode }> = ({ child
       if (track.sourceType === 'audius') {
         void ensureRemoteTrackPersisted(track);
       }
-      setLikedTrackIds((prev) => {
-        const exists = prev.includes(track.id);
-        const nextIds = exists ? prev.filter((id) => id !== track.id) : [track.id, ...prev];
-        void storageService.saveLikedTrackIds(nextIds);
-        showToast(
-          exists ? `Removed "${track.title}" from Liked Songs` : `Saved "${track.title}" to Liked Songs`,
-          exists ? 'default' : 'success'
-        );
-        return nextIds;
-      });
+      const prev = likedTrackIdsRef.current;
+      const exists = prev.includes(track.id);
+      const nextIds = exists ? prev.filter((id) => id !== track.id) : [track.id, ...prev];
+      likedTrackIdsRef.current = nextIds;
+      setLikedTrackIds(nextIds);
+      void storageService.saveLikedTrackIds(nextIds);
+      showToast(
+        exists ? `Removed "${track.title}" from Liked Songs` : `Saved "${track.title}" to Liked Songs`,
+        exists ? 'default' : 'success'
+      );
     },
     [registerRemoteTracks, ensureRemoteTrackPersisted, showToast]
   );
 
-  // Playlists
+  // Playlists (always persist directly to IndexedDB outside deferred React 19 state updaters)
   const createPlaylist = useCallback(
     async (name: string, description?: string): Promise<Playlist> => {
       const now = Date.now();
@@ -424,12 +494,11 @@ export const SpotizyProvider: React.FC<{ children: React.ReactNode }> = ({ child
         createdAt: now,
         updatedAt: now,
       };
+      const nextPls = [...playlistsRef.current, playlist];
+      playlistsRef.current = nextPls;
+      setPlaylists(nextPls);
       await storageService.savePlaylist(playlist);
-      setPlaylists((prev) => {
-        const nextPls = [...prev, playlist];
-        void storageService.savePlaylistOrder(nextPls.map((p) => p.id));
-        return nextPls;
-      });
+      await storageService.savePlaylistOrder(nextPls.map((p) => p.id));
       showToast(`Created playlist "${playlist.name}"`, 'success');
       return playlist;
     },
@@ -438,26 +507,24 @@ export const SpotizyProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
   const updatePlaylist = useCallback(
     async (id: string, updates: Partial<Pick<Playlist, 'name' | 'description' | 'coverUrl'>>) => {
-      let updated: Playlist | undefined;
-      setPlaylists((prev) =>
-        prev.map((p) => {
-          if (p.id !== id) return p;
-          updated = { ...p, ...updates, updatedAt: Date.now() };
-          return updated;
-        })
-      );
-      if (updated) {
-        await storageService.savePlaylist(updated);
-        showToast('Playlist updated', 'success');
-      }
+      const existing = playlistsRef.current.find((p) => p.id === id);
+      if (!existing) return;
+      const updated: Playlist = { ...existing, ...updates, updatedAt: Date.now() };
+      const nextPls = playlistsRef.current.map((p) => (p.id === id ? updated : p));
+      playlistsRef.current = nextPls;
+      setPlaylists(nextPls);
+      await storageService.savePlaylist(updated);
+      showToast('Playlist updated', 'success');
     },
     [showToast]
   );
 
   const deletePlaylist = useCallback(
     async (id: string) => {
+      const nextPls = playlistsRef.current.filter((p) => p.id !== id);
+      playlistsRef.current = nextPls;
+      setPlaylists(nextPls);
       await storageService.deletePlaylist(id);
-      setPlaylists((prev) => prev.filter((p) => p.id !== id));
       setRoute((prev) =>
         prev.page === 'playlist' && prev.playlistId === id ? { page: 'library', filter: 'playlists' } : prev
       );
@@ -467,22 +534,22 @@ export const SpotizyProvider: React.FC<{ children: React.ReactNode }> = ({ child
   );
 
   const reorderPlaylists = useCallback(async (fromIndex: number, toIndex: number) => {
-    setPlaylists((prev) => {
-      if (
-        fromIndex === toIndex ||
-        fromIndex < 0 ||
-        toIndex < 0 ||
-        fromIndex >= prev.length ||
-        toIndex >= prev.length
-      ) {
-        return prev;
-      }
-      const next = prev.slice();
-      const [moved] = next.splice(fromIndex, 1);
-      next.splice(toIndex, 0, moved);
-      void storageService.savePlaylistOrder(next.map((p) => p.id));
-      return next;
-    });
+    const prev = playlistsRef.current;
+    if (
+      fromIndex === toIndex ||
+      fromIndex < 0 ||
+      toIndex < 0 ||
+      fromIndex >= prev.length ||
+      toIndex >= prev.length
+    ) {
+      return;
+    }
+    const next = prev.slice();
+    const [moved] = next.splice(fromIndex, 1);
+    next.splice(toIndex, 0, moved);
+    playlistsRef.current = next;
+    setPlaylists(next);
+    await storageService.savePlaylistOrder(next.map((p) => p.id));
   }, []);
 
   const addTrackToPlaylist = useCallback(
@@ -491,68 +558,57 @@ export const SpotizyProvider: React.FC<{ children: React.ReactNode }> = ({ child
       if (track.sourceType === 'audius') {
         await ensureRemoteTrackPersisted(track);
       }
-      let target: Playlist | undefined;
-      let alreadyIn = false;
-
-      setPlaylists((prev) =>
-        prev.map((p) => {
-          if (p.id !== playlistId) return p;
-          if (p.trackIds.includes(track.id)) {
-            alreadyIn = true;
-            return p;
-          }
-          target = { ...p, trackIds: [...p.trackIds, track.id], updatedAt: Date.now() };
-          return target;
-        })
-      );
-
-      if (alreadyIn) {
+      const existing = playlistsRef.current.find((p) => p.id === playlistId);
+      if (!existing) return;
+      if (existing.trackIds.includes(track.id)) {
         showToast('Track is already in this playlist', 'warning');
         return;
       }
-      if (target) {
-        await storageService.savePlaylist(target);
-        showToast(`Added to "${target.name}"`, 'success');
-      }
+      const updated: Playlist = {
+        ...existing,
+        trackIds: [...existing.trackIds, track.id],
+        updatedAt: Date.now(),
+      };
+      const nextPls = playlistsRef.current.map((p) => (p.id === playlistId ? updated : p));
+      playlistsRef.current = nextPls;
+      setPlaylists(nextPls);
+      await storageService.savePlaylist(updated);
+      showToast(`Added to "${updated.name}"`, 'success');
     },
     [registerRemoteTracks, ensureRemoteTrackPersisted, showToast]
   );
 
   const removeTrackFromPlaylist = useCallback(
     async (playlistId: string, trackId: string) => {
-      let updated: Playlist | undefined;
-      setPlaylists((prev) =>
-        prev.map((p) => {
-          if (p.id !== playlistId) return p;
-          updated = { ...p, trackIds: p.trackIds.filter((id) => id !== trackId), updatedAt: Date.now() };
-          return updated;
-        })
-      );
-      if (updated) {
-        await storageService.savePlaylist(updated);
-        showToast('Removed from playlist');
-      }
+      const existing = playlistsRef.current.find((p) => p.id === playlistId);
+      if (!existing) return;
+      const updated: Playlist = {
+        ...existing,
+        trackIds: existing.trackIds.filter((id) => id !== trackId),
+        updatedAt: Date.now(),
+      };
+      const nextPls = playlistsRef.current.map((p) => (p.id === playlistId ? updated : p));
+      playlistsRef.current = nextPls;
+      setPlaylists(nextPls);
+      await storageService.savePlaylist(updated);
+      showToast('Removed from playlist');
     },
     [showToast]
   );
 
   const moveTrackInPlaylist = useCallback(
     async (playlistId: string, fromIndex: number, toIndex: number) => {
-      let updated: Playlist | undefined;
-      setPlaylists((prev) =>
-        prev.map((p) => {
-          if (p.id !== playlistId) return p;
-          const ids = p.trackIds.slice();
-          if (fromIndex < 0 || toIndex < 0 || fromIndex >= ids.length || toIndex >= ids.length) return p;
-          const [moved] = ids.splice(fromIndex, 1);
-          ids.splice(toIndex, 0, moved);
-          updated = { ...p, trackIds: ids, updatedAt: Date.now() };
-          return updated;
-        })
-      );
-      if (updated) {
-        await storageService.savePlaylist(updated);
-      }
+      const existing = playlistsRef.current.find((p) => p.id === playlistId);
+      if (!existing) return;
+      const ids = existing.trackIds.slice();
+      if (fromIndex < 0 || toIndex < 0 || fromIndex >= ids.length || toIndex >= ids.length) return;
+      const [moved] = ids.splice(fromIndex, 1);
+      ids.splice(toIndex, 0, moved);
+      const updated: Playlist = { ...existing, trackIds: ids, updatedAt: Date.now() };
+      const nextPls = playlistsRef.current.map((p) => (p.id === playlistId ? updated : p));
+      playlistsRef.current = nextPls;
+      setPlaylists(nextPls);
+      await storageService.savePlaylist(updated);
     },
     []
   );
@@ -606,19 +662,21 @@ export const SpotizyProvider: React.FC<{ children: React.ReactNode }> = ({ child
       await storageService.deleteLocalTrack(trackId);
       playerEngine.handleTrackDeleted(trackId);
       setStoredTracks((prev) => prev.filter((t) => t.id !== trackId));
-      setLikedTrackIds((prev) => {
-        const next = prev.filter((id) => id !== trackId);
-        void storageService.saveLikedTrackIds(next);
-        return next;
+      const nextLikes = likedTrackIdsRef.current.filter((id) => id !== trackId);
+      likedTrackIdsRef.current = nextLikes;
+      setLikedTrackIds(nextLikes);
+      void storageService.saveLikedTrackIds(nextLikes);
+
+      const updatedPlaylists: Playlist[] = [];
+      const nextPls = playlistsRef.current.map((p) => {
+        if (!p.trackIds.includes(trackId)) return p;
+        const updated = { ...p, trackIds: p.trackIds.filter((id) => id !== trackId), updatedAt: Date.now() };
+        updatedPlaylists.push(updated);
+        return updated;
       });
-      setPlaylists((prev) =>
-        prev.map((p) => {
-          if (!p.trackIds.includes(trackId)) return p;
-          const updated = { ...p, trackIds: p.trackIds.filter((id) => id !== trackId), updatedAt: Date.now() };
-          void storageService.savePlaylist(updated);
-          return updated;
-        })
-      );
+      playlistsRef.current = nextPls;
+      setPlaylists(nextPls);
+      await Promise.all(updatedPlaylists.map((p) => storageService.savePlaylist(p)));
       setHistory((prev) => {
         const next = prev.filter((h) => h.trackId !== trackId);
         void storageService.saveHistory(next);
@@ -637,20 +695,22 @@ export const SpotizyProvider: React.FC<{ children: React.ReactNode }> = ({ child
       playerEngine.handleTrackDeleted(id);
     }
     setStoredTracks((prev) => prev.filter((t) => t.sourceType !== 'local'));
-    setLikedTrackIds((prev) => {
-      const next = prev.filter((id) => !localIds.has(id));
-      void storageService.saveLikedTrackIds(next);
-      return next;
+    const nextLikes = likedTrackIdsRef.current.filter((id) => !localIds.has(id));
+    likedTrackIdsRef.current = nextLikes;
+    setLikedTrackIds(nextLikes);
+    void storageService.saveLikedTrackIds(nextLikes);
+
+    const updatedPlaylists: Playlist[] = [];
+    const nextPls = playlistsRef.current.map((p) => {
+      const filtered = p.trackIds.filter((id) => !localIds.has(id));
+      if (filtered.length === p.trackIds.length) return p;
+      const updated = { ...p, trackIds: filtered, updatedAt: Date.now() };
+      updatedPlaylists.push(updated);
+      return updated;
     });
-    setPlaylists((prev) =>
-      prev.map((p) => {
-        const filtered = p.trackIds.filter((id) => !localIds.has(id));
-        if (filtered.length === p.trackIds.length) return p;
-        const updated = { ...p, trackIds: filtered, updatedAt: Date.now() };
-        void storageService.savePlaylist(updated);
-        return updated;
-      })
-    );
+    playlistsRef.current = nextPls;
+    setPlaylists(nextPls);
+    await Promise.all(updatedPlaylists.map((p) => storageService.savePlaylist(p)));
     await refreshStorageStats();
     showToast('Cleared all local audio files');
   }, [storedTracks, refreshStorageStats, showToast]);
@@ -737,12 +797,16 @@ export const SpotizyProvider: React.FC<{ children: React.ReactNode }> = ({ child
     playTracksList,
     togglePlay,
     seek,
+    seekBy,
     next,
     previous,
     setVolume,
     toggleMute,
     toggleShuffle,
+    setRepeatMode,
     cycleRepeatMode,
+    toggleLoopTrack,
+    loopPlaylist,
     setPlaybackRate,
     playNextInQueue,
     addToQueue,
